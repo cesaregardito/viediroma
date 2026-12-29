@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it" translate="no">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'">
+<title>Vie di Roma · Le storie dietro i nomi delle strade</title>
+<meta name="description" content="Esplora la mappa di Roma. Scopri l’origine dei nomi di vie e piazze, leggi le fonti o ascolta i racconti mentre cammini.">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fffcf6">
+<meta name="application-name" content="Vie di Roma">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vie di Roma">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone/192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icone/180.png">
+<link rel="preload" as="font" type="font/ttf" href="title.ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+<canvas id="map" aria-label="Mappa di Roma. Tocca una strada per scoprirne il nome."></canvas>
+<header id="bar">
+<div class="brand"><img alt="" width="38" height="38" src="icone/180.png">Vie di Roma</div>
+<div class="top">
+<button id="search" class="surface" aria-label="Cerca nello stradario"><b data-icon="search"></b><span>Cerca una via o una piazza</span></button>
+<button id="saved" class="surface round" aria-label="Luoghi salvati"><b data-icon="bookmark"></b></button>
+</div>
+<div class="tools">
+<button id="explore" class="surface chip"><b data-icon="book"></b>Racconti</button>
+<button id="walk" class="surface chip" aria-pressed="false"><b data-icon="walk"></b>Passeggiata<i></i></button>
+<button id="install" class="surface chip" aria-haspopup="dialog"><b data-icon="install"></b>Installa</button>
+</div>
+</header>
+<div id="zoom" class="surface"><button id="plus" aria-label="Aumenta zoom"><b data-icon="plus"></b></button><button id="minus" aria-label="Riduci zoom"><b data-icon="minus"></b></button></div>
+<div id="plane">
+<div id="ref"><button id="info" aria-label="Dati e licenze"><b data-icon="info"></b> © OpenStreetMap</button><span id="scale"></span></div>
+<button id="locate" class="surface round" aria-label="Trova la mia via" aria-pressed="false"><b data-icon="locate"></b></button>
+</div>
+<aside id="sheet">
+<div id="estimate" hidden>
+ <div class="gpsrow"><b data-icon="locate"></b>Posizione stimata <span id="radius"></span></div>
+ <div class="gpsbody"><span>Tocca una via sulla mappa per scoprirne la storia.</span><button id="around">Dintorni</button></div>
+</div>
+<button id="grip" aria-label="Espandi o riduci scheda"><i></i></button>
+<div id="body">
+<div id="badge"></div>
+<div id="titleBox"><h1 id="title"></h1><button id="mark" class="round" aria-label="Salva questa via"><b data-icon="bookmark"></b></button></div>
+<p id="lead"></p>
+<div id="actions"><button id="audio"><b data-icon="play"></b><span>Ascolta</span><em></em></button>
+<button id="read"><span>Leggi tutto</span><b data-icon="up"></b></button></div>
+</div>
+<div id="more"></div>
+<div id="vicine"></div>
+</aside>
+</main>
+<section id="panel" hidden>
+<div class="panelTop"><button id="home" class="round plain" aria-label="Torna alla mappa"><b data-icon="back"></b></button>
+<h2 id="heading"></h2>
+<div id="queryBox" hidden><input id="query" type="search" placeholder="Via, zona o parola nei racconti…" aria-label="Cerca" autocomplete="off" spellcheck="false"></div>
+<button id="about" class="round plain" aria-label="Informazioni"><b data-icon="info"></b></button></div>
+<div id="opts"></div>
+<div id="results"></div>
+</section>
+<div id="snack" role="status" hidden><span></span><button hidden></button></div>
+<div id="cover"><div><img src="icone/180.png" width="78" height="78" alt=""><h2>Vie di Roma</h2><p role="status">Preparo lo stradario…</p><progress id="progress" max="100" aria-label="Scaricamento dati"></progress><noscript>Attiva JavaScript per consultare la mappa.</noscript></div></div>
+<dialog id="setup" aria-labelledby="setup-title">
+ <button id="dismiss" class="round plain" aria-label="Chiudi"><b data-icon="close"></b></button>
+ <img src="icone/180.png" width="56" height="56" alt="">
+ <h2 id="setup-title">Installa Vie di Roma</h2>
+ <p id="intro">Apri la guida dalla schermata Home e portala in giro anche senza rete.</p>
+ <button id="nativeInstall" hidden><b data-icon="install"></b>Installa su questo dispositivo</button>
+ <div id="directions">
+  <section id="ios"><h3>iPhone e iPad</h3>
+  <p>In Safari tocca <strong>Condividi</strong> <b data-icon="share"></b>, anche dal menu <strong>Altro</strong>. Scegli <strong>Aggiungi alla schermata Home</strong>. Se compare, attiva <strong>Apri come app web</strong> e tocca <strong>Aggiungi</strong>.</p></section>
+  <section id="android"><h3>Android</h3>
+  <p>In Chrome apri <strong>⋮</strong> e scegli <strong>Installa app</strong>. Puoi trovare la voce anche in <strong>Installa e crea scorciatoia</strong> o <strong>Aggiungi a schermata Home</strong>. Conferma con <strong>Installa</strong>.</p></section>
+ </div>
+ <aside><strong id="cacheState" role="status">Verifico la mappa offline…</strong><p id="offlineTip">Dopo l’installazione, apri l’app una volta con Internet. Per ascoltare offline serve una voce italiana sul dispositivo.</p></aside>
+</dialog>
+<script src="risorse.js"></script><script src="app.js"></script>
+<script src="archivio.js"></script><script src="telefono.js"></script>
+<script src="map.js"></script><script src="main.js"></script>
+</body></html>
