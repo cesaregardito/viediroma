@@ -11,6 +11,12 @@ Apri l’indirizzo HTTPS della guida nel browser del telefono. In **Installa** t
 
 Apri la guida dall’icona almeno una volta con la rete attiva. Prima di uscire verifica in **ⓘ → Installazione e mappa offline** che mappa e racconti siano disponibili. Il primo download è di circa 10 MB. Browser e app installata possono usare archivi separati. La rimozione dei dati del sito può cancellare i preferiti. [Guida di Apple](https://support.apple.com/it-it/guide/iphone/iphea86e5236/ios) · [Guida di Chrome](https://support.google.com/chrome/answer/9658361?hl=it&co=GENIE.Platform%3DAndroid)
 
+## Sfogliare i racconti
+
+**Racconti** si apre sui **Temi**. Qui trovi anche i confronti tra le didascalie del Viario e le altre fonti. **Dintorni** ordina le schede in base alla distanza dal centro della mappa. In **Zone** cerca un rione o un quartiere, poi sceglilo per leggerne le storie. La freccia in alto ti riporta all’elenco.
+
+**A–Z** comprende tutte le schede, anche quelle prive di coordinate. Puoi digitare il nome della strada o scegliere l’iniziale, per esempio N per Piazza Navona e C per Via dei Coronari.
+
 ## Durante la passeggiata
 
 Tocca la mappa o cerca per nome, zona o parola del racconto. Tocca il mirino per attivare il GPS. **Passeggiata** legge il racconto al cambio di strada dopo rilevamenti concordi. Ogni via viene letta una sola volta durante la passeggiata. Spostando la mappa a mano si interrompe il rilevamento. L’app mostra la stima quando il GPS è impreciso. Agli incroci e vicino agli edifici la via può essere sbagliata.
@@ -37,6 +43,8 @@ Per i test automatici servono Node.js 20 o successivo, Python, Playwright e Chro
 
 ```sh
 node tests/voce.cjs
+node tests/racconti.cjs
+node tests/mappa.cjs
 python3 tests/mobile.py
 python3 tests/passeggiata.py
 python3 tests/aggiornamento.py

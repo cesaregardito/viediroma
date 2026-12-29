@@ -1,5 +1,11 @@
 "use strict";
 const paths={
+ arches:'M2 21H22M3 21V8L21 3V21M3 11L21 7M6 21V16a1.5 1.5 0 0 1 3 0V21M11 21V15a1.5 1.5 0 0 1 3 0V21M16 21V14a1.5 1.5 0 0 1 3 0V21',
+ person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0Z',
+ globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12H22M12 2C6 7 6 17 12 22C18 17 18 7 12 2Z',
+ leaf:'M4 20L16 8M6 18C2 4 15 6 21 3C21 14 17 20 6 18Z',
+ lyre:'M6 3C6 7 3 8 3 12C3 21 21 21 21 12C21 8 18 7 18 3M5 7H19M9 7V18M12 7V19M15 7V18M8 22H16',
+ mystery:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM9 9A3 3 0 1 1 13 12Q12 12.5 12 14M12 17v.2',
  install:'M12 3V15M6 9L12 15L18 9M3 15V19Q3 21 5 21H19Q21 21 21 19V15',
  share:'M12 15V2M7 7L12 2L17 7M6 10H4V22H20V10H18',
  plus:'M5 12H19M12 5V19',minus:'M5 12H19',close:'M5 5L19 19M19 5L5 19',
@@ -22,11 +28,12 @@ const fmt=n=>n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 const host=window.Roma;
 const rioni=['Monti','Trevi','Colonna','Campo Marzio','Ponte','Parione','Regola','Sant’Eustachio','Pigna','Campitelli','Sant’Angelo','Ripa','Trastevere','Borgo','Esquilino','Ludovisi','Sallustiano','Castro Pretorio','Celio','Testaccio','San Saba','Prati'];
 const rn='I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI XXII'.split(' ');
-const area=s=>{let i=rioni.findIndex(n=>norm(n)===norm(s));return i===-1?s:'Rione '+rn[i]+' · '+s};
+const rioneNames=new Map(rioni.map((name,i)=>[norm(name),'Rione '+rn[i]]));
+const area=s=>{const title=rioneNames.get(norm(s));return title?title+' · '+s:s};
 const where=i=>places[i][1]===null?null:places[i].slice(1,3);
 const pressed=(id,b)=>$(id).setAttribute('aria-pressed',String(b));
 let places,stories,atlante,profili,library,highlights,facts,ways,all,rich,searchTerms,newStories,storyText,percorsi;
-let selection=0,point=null,speech='',playing=false,expanded=false,mode='',order='near',max=65,list=[],timer,watch=false,walk=false,fix=null,currentStreet=0,candidate=0,streak=0,firstTime=0,source='map',lastFix=0;
+let selection=0,point=null,speech='',playing=false,expanded=false,mode='',order='themes',max=65,list=[],timer,watch=false,walk=false,fix=null,currentStreet=0,candidate=0,streak=0,firstTime=0,source='map',lastFix=0;
 let saved=new Set(),heard=new Set(),autoPending=0,walkTimer=0,precise=false;
 try{saved=new Set(JSON.parse(localStorage.getItem('vie-di-roma.preferiti.1')||'[]'))}catch(_){}
 function notice(text,act='',fn=null,ms=3900){
@@ -301,14 +308,112 @@ function row(a){
  const sub=s?s[0]+' · '+(profili[i]?(profili[i]==='Testo individuale'?'Biografia':profili[i]):s[5]||'Racconto')+(a.body?' · Nel testo':''):f?(f[0]||f[3]||'Viario di Roma'):'Sulla mappa';
  return '<button class="row" data-id="'+i+'"><b class="'+(s?'story':'')+'">'+icon(s?'book':'pin')+'</b><div><strong>'+esc(p[0])+'</strong><small>'+esc(sub)+'</small></div>'+(a.d==null?'':'<em>'+distText(a.d)+'</em>')+icon('next')+'</button>'
 }
+// INIZIO INDICE RACCONTI
+// Ogni scheda ha un tema e una zona. I confronti sono una lettura trasversale.
+function buildStoryIndex(){
+ const topics=new Map(),zones=new Map();
+ const kinds={'Biografia':'bio','Geografia':'geo','Lessico':'words','Mitologia':'myth','Origine da chiarire':'open'};
+ const prefix=/^(?:via|viale|vicolo|largo|piazza|piazzale|piazzetta|parco|giardino|lungotevere|ponte|rampa|salita|circonvallazione|clivo|porta|percorso|belvedere|scalea|rotatoria|galleria|viadotto|passeggiata|corso|lungomare|scalinata|vico)\s+(?:(?:di|da|del|della|delle|dei|degli|dello|al|alla|alle|ai|agli|allo|in|a)\s+|(?:dell|all|d)['’]\s*)?/i;
+ const all=Object.keys(library).map(Number).map(id=>{
+  const name=places[id][0],key=norm(name.replace(prefix,''))||norm(name);
+  return {id,key,name:norm(name),initial:/^[a-z]/.test(key)?key[0].toUpperCase():'#'};
+ });
+ const collator=new Intl.Collator('it',{numeric:true});
+ all.sort((a,b)=>collator.compare(a.key,b.key)||collator.compare(places[a.id][0],places[b.id][0]));
+ function add(index,key,item){
+  if(!index.has(key))index.set(key,[]);
+  index.get(key).push(item)
+ }
+ for(const item of all){
+  const id=item.id,s=library[id];
+  add(zones,s[0],item);
+  add(topics,profili[id]?'bio':kinds[s[5]]||'local',item);
+  if(percorsi.confronti[id])add(topics,'compare',item)
+ }
+ return {all,topics,zones}
+}
+// FINE INDICE RACCONTI
+const storyTopics={
+ local:['Storie di Roma','Rioni, monumenti e vita quotidiana','arches'],
+ bio:['Biografie','Le persone che danno il nome alle vie','person'],
+ geo:['Luoghi del mondo','Città, monti e fiumi','globe'],
+ words:['Parole e mestieri','Piante, animali e antichi mestieri','leaf'],
+ myth:['Miti e leggende','Divinità, eroi e creature leggendarie','lyre'],
+ open:['Origini da chiarire','I nomi ancora senza una risposta certa','mystery'],
+ compare:['Confronti con il Viario','Le didascalie comunali e le altre fonti','book']
+};
+let storyIndex,collection='',parentView;
+function showStories(tab,key='',value=''){
+ order=tab;collection=key;
+ if(tab!=='near'&&!storyIndex)storyIndex=buildStoryIndex();
+ for(const b of $('opts').children){
+  const active=b.dataset.order===tab;
+  b.classList.toggle('on',active);
+  b.setAttribute('aria-pressed',String(active))
+ }
+ $('heading').textContent=key?(tab==='area'?key:storyTopics[key][0]):'Racconti';
+ $('home').setAttribute('aria-label',key?(tab==='area'?'Torna alle zone':'Torna ai temi'):'Torna alla mappa');
+ const filter=$('filtroRacconti'),letters=$('iniziale');
+ $('storyFilter').hidden=tab==='near'||(tab==='themes'&&!key);
+ filter.value=value;
+ filter.placeholder=tab==='area'&&!key?'Cerca un rione o una zona':'Cerca per nome';
+ filter.setAttribute('aria-label',filter.placeholder);
+ letters.hidden=tab!=='name';
+ if(tab==='name'&&!letters.length){
+  const initials=new Set(storyIndex.all.map(a=>a.initial));
+  letters.innerHTML='<option value="">A–Z</option>'+Array.from(initials,l=>'<option>'+esc(l)+'</option>').join('')
+ }
+ letters.value='';
+ updateList()
+}
+function backToIndex(){
+ if(mode!=='explore'||!collection)return closePanel();
+ const key=collection;
+ showStories(order,'',parentView.query);
+ $('results').scrollTop=parentView.scroll;
+ const item=Array.from($('results').querySelectorAll('button')).find(b=>(b.dataset.topic||b.dataset.zone)===key);
+ if(item)item.focus({preventScroll:true})
+}
+function indexRow(attr,key,title,sub,mark,count){
+ return '<button class="row collection" data-'+attr+'="'+esc(key)+'"><b>'+icon(mark)+'</b><div><strong>'+esc(title)+'</strong>'+
+  (sub?'<small>'+esc(sub)+'</small>':'')+'</div><em>'+fmt(count)+'</em>'+icon('next')+'</button>'
+}
+function storyPage(x,y){
+ if(order==='near')return {items:nearStories(x,y),label:'Distanza dal centro della mappa'};
+ const q=norm($('filtroRacconti').value),{topics,zones}=storyIndex;
+ if(!collection&&(order==='area'||order==='themes')){
+  list=[];
+  let html='';
+  if(order==='themes'){
+   html='<div class="eyebrow">Sfoglia per tema</div>';
+   for(const [key,details] of Object.entries(storyTopics)){
+    if(!topics.has(key))continue;
+    if(key==='compare')html+='<div class="eyebrow archiveLabel">Archivio</div>';
+    html+=indexRow('topic',key,...details,topics.get(key).length)
+   }
+  }else{
+   const names=Array.from(zones.keys()).filter(z=>norm(z).includes(q)).sort((a,b)=>a.localeCompare(b,'it'));
+   html='<div class="eyebrow">'+names.length+(names.length===1?' zona':' zone')+'</div>';
+   for(const z of names)html+=indexRow('zone',z,z,rioneNames.get(norm(z)),'pin',zones.get(z).length);
+   if(!names.length)html+='<p class="resultNote">Nessuna zona trovata. Prova con una parte del nome.</p>'
+  }
+  $('results').innerHTML=html;$('results').scrollTop=0;
+  return
+ }
+ const initial=$('iniziale').value;
+ let items=order==='name'?storyIndex.all:(order==='themes'?topics:zones).get(collection);
+ if(q||initial)items=items.filter(a=>(!initial||a.initial===initial)&&a.name.includes(q));
+ return {items,label:fmt(items.length)+(items.length===1?' racconto':' racconti')}
+}
 function closePanel(){mode='';$('panel').hidden=true;$('query').blur();$('results').innerHTML='';mapView.resize()}
 function panel(m){
  mode=m;notice('');$('panel').hidden=false;
  $('heading').hidden=m==='search';$('queryBox').hidden=m!=='search';$('about').hidden=m==='about';
  $('heading').textContent=({saved:'Salvati',explore:'Racconti',about:'Vie di Roma'})[m]||'';
- $('query').value='';$('opts').innerHTML='';
+ $('query').value='';$('opts').hidden=m!=='explore';$('storyFilter').hidden=true;
+ $('home').setAttribute('aria-label','Torna alla mappa');
  if(m==='about'){
-  $('results').innerHTML='<div class="article"><p>Una guida da ascoltare passeggiando per Roma. Tocca una strada oppure premi il mirino per cercare quella in cui ti trovi.</p><h3>Cerca nei racconti</h3><p>Prova con un nome, un mestiere o una parola come «acquedotto». Da quattro caratteri in poi, dopo le vie e le zone trovi anche le corrispondenze nel testo. In Racconti puoi sfogliare le schede in evidenza. In Nuovi trovi i racconti rivisti per questa edizione. Biografie mostra anche i profili composti da dati aperti, ordinati per distanza. La voce racconta da dove viene il nome e chi c’è dietro la targa. Per le date e i documenti apri Archivio e riferimenti comunali nella scheda della via. Atlante ordina tutte le schede per distanza dal centro della mappa, comprese quelle composte automaticamente.</p><h3>La mappa</h3><p>I punti rossi segnalano una selezione di racconti. Anche le strade senza un punto rosso possono avere una scheda. Toccali per aprirli. Il segnalino a forma di libro indica la via selezionata. Quando la posizione è approssimativa, la puntina blu rimane al centro della stima. Il margine indicato è quello del telefono. La lettura automatica riprende quando si distingue la strada. Usa due dita per cambiare scala.</p><h3>In passeggiata</h3><p>Durante la Passeggiata tieni l’app aperta. Se il dispositivo lo consente lo schermo rimane acceso. Con un segnale stabile legge le schede al cambio di strada, una volta per via. Se trascini la mappa, scegli un’altra via o disattivi il mirino, interrompi la modalità. Con l’app in pausa si fermano GPS e audio.</p><p>La posizione può essere imprecisa fra i palazzi e agli incroci. Controlla la targa e, se necessario, scegli una via vicina dalla scheda.</p><h3>Lo stradario</h3><p>'+fmt(Object.keys(facts).length)+' voci comunali e '+fmt(Object.keys(library).length)+' testi, incluse due voci esterne al Viario. La dicitura «Origine da chiarire» segnala un nome per il quale manca una spiegazione sufficiente. Le schede affiancano testi scritti singolarmente e paragrafi composti automaticamente da dati storici e geografici. La data di una delibera può riguardare un cambio di nome, anche se la via esisteva già. Le distanze dei racconti sono in linea d’aria dal punto indicato.</p><h3>Privacy e voce</h3><p>La posizione si elabora solo sul telefono. Nessun account o archivio dei percorsi. Mappa, preferiti e schede rimangono nella memoria del browser. Per ascoltare viene preferita una voce italiana locale. Se il browser offre solo voci che possono usare Internet, ti chiediamo il permesso prima di passar loro il testo. Per aprire le fonti serve un browser e una connessione.</p><h3>Fonti e licenze</h3><p>Elaborazione su dati di Roma Capitale · SIS.TO. · Viario del 25 dicembre 2026, integrazioni del 27 dicembre. Dati amministrativi normalizzati e sintetizzati. Riuso ai sensi dell’art. 52 CAD, con attribuzione CC BY 4.0 presunta in assenza di licenza specifica. Progetto indipendente da Roma Capitale.</p><p>Cartografia e geometrie derivate © OpenStreetMap contributors, ODbL 1.0, estratto Geofabrik del 24 dicembre 2026. Dati biografici e geografici Wikidata, CC0. Gli abbinamenti biografici usano il nome e, quando disponibili, le date, il mestiere o altri indizi. Istat, comuni, località e variazioni amministrative, dati rielaborati con licenza CC BY 4.0. Le distanze dei comuni italiani sono stimate dal centro di Roma. Possibili errori nelle fonti e nelle corrispondenze.</p><p>Caratteri DM Sans e Lora, SIL Open Font License 1.1.</p>'+refs([['https://geoportale.comune.roma.it/sisto/viario','Viario di Roma Capitale'],['https://creativecommons.org/licenses/by/4.0/deed.it','Attribuzione CC BY 4.0'],['https://www.openstreetmap.org/copyright','OpenStreetMap'],['https://opendatacommons.org/licenses/odbl/1-0/','Open Database License'],['https://download.geofabrik.de/europe/italy/centro.html','Geofabrik'],['https://www.wikidata.org/wiki/Wikidata:Licensing','Wikidata'],['https://www.istat.it/note-legali/','Istat · Riuso dei dati'],['https://openfontlicense.org/','SIL Open Font License']])+'<p class="sub">Vie di Roma · Web 1.16 · RD2</p></div>';
+  $('results').innerHTML='<div class="article"><p>Una guida da ascoltare passeggiando per Roma. Tocca una strada oppure premi il mirino per cercare quella in cui ti trovi.</p><h3>Cerca nei racconti</h3><p>Prova con un nome, un mestiere o una parola come «acquedotto». Da quattro caratteri in poi, dopo le vie e le zone trovi anche le corrispondenze nel testo. In Racconti, Dintorni ordina le vie per distanza dal centro della mappa. Apri Temi per leggere le biografie o confrontare le fonti con il Viario. In Zone puoi scegliere un rione o un quartiere. In A–Z cerca il nome della strada o scegli una lettera, per esempio N per Piazza Navona.</p><h3>La mappa</h3><p>I punti rossi segnalano una selezione di racconti. Anche le strade senza un punto rosso possono avere una scheda. Toccali per aprirli. Il segnalino a forma di libro indica la via selezionata. Quando la posizione è approssimativa, la puntina blu rimane al centro della stima. Il margine indicato è quello del telefono. La lettura automatica riprende quando si distingue la strada. Usa due dita per cambiare scala.</p><h3>In passeggiata</h3><p>Durante la Passeggiata tieni l’app aperta. Se il dispositivo lo consente lo schermo rimane acceso. Con un segnale stabile legge le schede al cambio di strada, una volta per via. Se trascini la mappa, scegli un’altra via o disattivi il mirino, interrompi la modalità. Con l’app in pausa si fermano GPS e audio.</p><p>La posizione può essere imprecisa fra i palazzi e agli incroci. Controlla la targa e, se necessario, scegli una via vicina dalla scheda.</p><h3>Lo stradario</h3><p>'+fmt(Object.keys(facts).length)+' voci comunali e '+fmt(Object.keys(library).length)+' testi, incluse due voci esterne al Viario. La dicitura «Origine da chiarire» segnala un nome per il quale manca una spiegazione sufficiente. Le schede affiancano testi scritti singolarmente e paragrafi composti automaticamente da dati storici e geografici. La data di una delibera può riguardare un cambio di nome, anche se la via esisteva già. Le distanze dei racconti sono in linea d’aria dal punto indicato.</p><h3>Privacy e voce</h3><p>La posizione si elabora solo sul telefono. Nessun account o archivio dei percorsi. Mappa, preferiti e schede rimangono nella memoria del browser. Per ascoltare viene preferita una voce italiana locale. Se il browser offre solo voci che possono usare Internet, ti chiediamo il permesso prima di passar loro il testo. Per aprire le fonti serve un browser e una connessione.</p><h3>Fonti e licenze</h3><p>Elaborazione su dati di Roma Capitale · SIS.TO. · Viario del 25 dicembre 2026, integrazioni del 27 dicembre. Dati amministrativi normalizzati e sintetizzati. Riuso ai sensi dell’art. 52 CAD, con attribuzione CC BY 4.0 presunta in assenza di licenza specifica. Progetto indipendente da Roma Capitale.</p><p>Cartografia e geometrie derivate © OpenStreetMap contributors, ODbL 1.0, estratto Geofabrik del 24 dicembre 2026. Dati biografici e geografici Wikidata, CC0. Gli abbinamenti biografici usano il nome e, quando disponibili, le date, il mestiere o altri indizi. Istat, comuni, località e variazioni amministrative, dati rielaborati con licenza CC BY 4.0. Le distanze dei comuni italiani sono stimate dal centro di Roma. Possibili errori nelle fonti e nelle corrispondenze.</p><p>Caratteri DM Sans e Lora, SIL Open Font License 1.1.</p>'+refs([['https://geoportale.comune.roma.it/sisto/viario','Viario di Roma Capitale'],['https://creativecommons.org/licenses/by/4.0/deed.it','Attribuzione CC BY 4.0'],['https://www.openstreetmap.org/copyright','OpenStreetMap'],['https://opendatacommons.org/licenses/odbl/1-0/','Open Database License'],['https://download.geofabrik.de/europe/italy/centro.html','Geofabrik'],['https://www.wikidata.org/wiki/Wikidata:Licensing','Wikidata'],['https://www.istat.it/note-legali/','Istat · Riuso dei dati'],['https://openfontlicense.org/','SIL Open Font License']])+'<p class="sub">Vie di Roma · Web 1.16 · RD2</p></div>';
   const privacy=document.createElement('details');privacy.id='privacy';
   privacy.innerHTML='<summary>Informativa sulla privacy · RD2</summary>';
   $('results').querySelector('.article').prepend(privacy);
@@ -329,9 +434,7 @@ function panel(m){
   $('results').scrollTop=0;return
  }
  if(m==='search')$('query').focus();
- if(m==='explore'){
-  $('opts').innerHTML='<button data-order="near">Dintorni</button>'+'<button data-order="ed115">Racconti 1.15</button><button data-order="ed114">Racconti 1.14</button><button data-order="revised">Edizione 1.13</button><button data-order="compare">Confronti</button><button data-order="ed112">Edizione 1.12</button><button data-order="ed111">Edizione 1.11</button><button data-order="ed110">Edizione 1.10</button><button data-order="ed19">Edizione 1.9</button><button data-order="ed18">Edizione 1.8</button><button data-order="ed17">Edizione 1.7</button><button data-order="bio">Biografie</button><button data-order="new">Nuovi</button><button data-order="archive">Atlante</button><button data-order="area">Per zona</button><button data-order="name">A – Z</button>';
- }
+ if(m==='explore')return showStories(order);
  updateList()
 }
 function updateList(){
@@ -341,17 +444,10 @@ function updateList(){
  if(mode==='saved'){
   list=Array.from(saved).reverse().filter(i=>places[i]).map(id=>({id}));label='Le tue vie · '+list.length;empty='Tocca il segnalibro nella scheda di una via per ritrovarla qui.'
  }else if(mode==='explore'){
-  Array.from($('opts').children).forEach(b=>b.classList.toggle('on',b.dataset.order===order));
-  if(order==='ed115'||order==='ed114'){
-   list=percorsi[order].map(id=>({id})).sort((a,b)=>places[a.id][0].localeCompare(places[b.id][0],'it'));
-   label='Racconti '+(order==='ed115'?'1.15':'1.14')+' · '+fmt(list.length)+' schede riviste'
-  }else if(order==='compare'){
-   list=Object.keys(percorsi.confronti).map(Number).map(id=>({id})).sort((a,b)=>places[a.id][0].localeCompare(places[b.id][0],'it'));
-   label='Confronti con il Viario · '+fmt(list.length)
-  }else{
-  list=(order==='archive'||order==='bio')?Object.keys(order==='bio'?profili:library).map(Number).map(id=>({id,d:where(id)?distance(x,y,...where(id)):null})).sort((a,b)=>(a.d??Infinity)-(b.d??Infinity)):order==='near'?nearStories(x,y):(order==='revised'?percorsi.revisioni:order==='ed112'?percorsi.ed112:order==='ed111'?percorsi.ed111:order==='ed110'?percorsi.ed110:order==='ed19'?percorsi.ed19:order==='ed18'?percorsi.ed18:order==='ed17'?percorsi.ed17:order==='new'?newStories:rich).map(id=>({id})).sort((a,b)=>((order==='area'||order==='new'||order==='revised'||order==='ed17'||order==='ed18'||order==='ed19'||order==='ed112'||order==='ed111'||order==='ed110')?library[a.id][0].localeCompare(library[b.id][0],'it'):0)||places[a.id][0].localeCompare(places[b.id][0],'it'));
-  label=(order==='revised'||order==='ed17'||order==='ed18'||order==='ed19'||order==='ed112'||order==='ed111'||order==='ed110')?(order==='ed112'?'Edizione 1.12 · ':order==='ed111'?'Edizione 1.11 · ':order==='ed110'?'Edizione 1.10 · ':order==='ed19'?'Edizione 1.9 · ':order==='ed18'?'Edizione 1.8 · ':order==='ed17'?'Edizione 1.7 · ':'Edizione 1.13 · ')+fmt(list.length)+' schede riviste':order==='bio'?'Biografie · '+fmt(list.length)+' schede':order==='archive'?'Atlante · '+fmt(list.length)+' schede':order==='near'?(watch?'Vicino a te':'Dal centro della mappa'):order==='new'?'Nuovi racconti · '+fmt(list.length):'Racconti in evidenza · '+fmt(rich.length)
-  }
+  const page=storyPage(x,y);
+  if(!page)return;
+  list=page.items;label=page.label;
+  empty='Nessun racconto trovato. Prova con una parte del nome.'
  }else if(q){
   list=[];
   for(const id of all){
@@ -374,7 +470,8 @@ function updateList(){
 function nextRows(k){
  let h='';
  for(let i=k;i<Math.min(max,list.length);i++){
-  if((mode==='explore'&&(order==='area'||order==='new'||order==='revised'||order==='ed17'||order==='ed18'||order==='ed19'||order==='ed112'||order==='ed111'||order==='ed110'))&&(!i||library[list[i-1].id][0]!==library[list[i].id][0]))h+='<div class="eyebrow">'+esc(library[list[i].id][0])+'</div>';
+  if(mode==='explore'&&order==='name'&&!$('iniziale').value&&!$('filtroRacconti').value&&
+     (!i||list[i-1].initial!==list[i].initial))h+='<h3 class="letter">'+esc(list[i].initial)+'</h3>';
   h+=row(list[i])
  }
  $('results').insertAdjacentHTML('beforeend',h)
@@ -382,11 +479,16 @@ function nextRows(k){
 $('results').onscroll=()=>{let el=$('results');if(mode&&mode!=='about'&&el.scrollHeight-el.scrollTop-el.clientHeight<250&&max<list.length){max+=65;nextRows(max-65)}};
 $('query').oninput=updateList;
 $('query').onkeydown=e=>{if(e.key==='Enter'&&list.length){$('query').blur();if(list.length===1){closePanel();select(list[0].id,null,'search')}}};
-$('opts').onclick=e=>{let b=e.target.closest('button');if(!b)return;
- order=b.dataset.order;updateList()};
+$('opts').onclick=e=>{
+ const b=e.target.closest('button[data-order]');
+ if(b)showStories(b.dataset.order)
+};
+$('filtroRacconti').oninput=updateList;
+$('filtroRacconti').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('iniziale').onchange=updateList;
 function pickRow(e){
  const btn=e.target.closest('.row');if(!btn)return;
- const i=+btn.dataset.id,compare=mode==='explore'&&order==='compare'&&!!percorsi.confronti[i];
+ const i=+btn.dataset.id,compare=mode==='explore'&&order==='themes'&&collection==='compare'&&!!percorsi.confronti[i];
  closePanel();select(i,null,'search');
  if(compare){
   openCard(true);
@@ -395,8 +497,15 @@ function pickRow(e){
  }
 }
 $('plus').onclick=()=>mapView.zoom(1.5);$('minus').onclick=()=>mapView.zoom(1/1.5);
-$('vicine').onclick=pickRow;$('results').onclick=pickRow;$('more').onclick=pickRow;
-$('home').onclick=closePanel;
+$('vicine').onclick=pickRow;$('more').onclick=pickRow;
+$('results').onclick=e=>{
+ const item=e.target.closest('[data-topic],[data-zone]');
+ if(!item)return pickRow(e);
+ parentView={query:$('filtroRacconti').value,scroll:$('results').scrollTop};
+ showStories(order,item.dataset.topic||item.dataset.zone);
+ $('home').focus({preventScroll:true})
+};
+$('home').onclick=backToIndex;
 $('about').onclick=$('info').onclick=()=>panel('about');
 $('around').onclick=()=>{order='near';panel('explore')};
 $('explore').onclick=()=>panel('explore');$('saved').onclick=()=>panel('saved');$('search').onclick=()=>panel('search');
@@ -415,7 +524,7 @@ $('grip').onpointerup=e=>{let dy=e.clientY-drag;openCard(Math.abs(dy)<8?!expande
 $('grip').onclick=e=>{if(!e.detail)openCard(!expanded)};
 $('title').onclick=()=>openCard(!expanded);
 $('lead').onclick=()=>{if(!expanded)openCard(true)};
-window.backInApp=()=>{if(mode){closePanel();return true}if(expanded){openCard(false);return true}return false};
+window.backInApp=()=>{if(mode){backToIndex();return true}if(expanded){openCard(false);return true}return false};
 document.onkeydown=e=>{if(e.key==='Escape'&&!$('setup').open)window.backInApp()};
 archivio.load().then(async ([p,s,w,t,k,f,additional,profiles,recent,nav])=>{
  places=p;stories=s;ways=w;facts=f;atlante=additional;profili=profiles;library=Object.assign({},s,additional);all=Object.keys(p).map(Number);searchTerms={};
@@ -438,6 +547,7 @@ archivio.load().then(async ([p,s,w,t,k,f,additional,profiles,recent,nav])=>{
  },cancelFollow);
  select(3111,null,'map');$('cover').hidden=true;
  const shortcut={'#cerca':'search','#salvati':'saved','#racconti':'explore'}[location.hash];
+ if(shortcut==='explore')order='near';
  if(shortcut)panel(shortcut);
  distribuzione.avviata();
 

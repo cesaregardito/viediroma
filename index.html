@@ -60,7 +60,16 @@
 <h2 id="heading"></h2>
 <div id="queryBox" hidden><input id="query" type="search" placeholder="Via, zona o parola nei racconti…" aria-label="Cerca" autocomplete="off" spellcheck="false"></div>
 <button id="about" class="round plain" aria-label="Informazioni"><b data-icon="info"></b></button></div>
-<div id="opts"></div>
+<div id="opts" role="group" aria-label="Sfoglia i racconti" hidden>
+ <button data-order="near">Dintorni</button>
+ <button data-order="themes">Temi</button>
+ <button data-order="area">Zone</button>
+ <button data-order="name">A–Z</button>
+</div>
+<div id="storyFilter" hidden>
+ <label><b data-icon="search"></b><input id="filtroRacconti" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+ <select id="iniziale" aria-label="Iniziale del nome" hidden></select>
+</div>
 <div id="results"></div>
 </section>
 <div id="snack" role="status" hidden><span></span><button hidden></button></div>
