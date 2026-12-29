@@ -425,9 +425,15 @@ archivio.load().then(async ([p,s,w,t,k,f,additional,profiles,recent,nav])=>{
  for(const id in library)storyText[id]=library[id].slice(1,4).map(norm).join('|');
  for(let i of all)searchTerms[i]=[p[i][0],p[i][3],library[i]?library[i][0]:''].filter(Boolean).map(norm).join('|');
  mapView.init(p,highlights,w,t,k,(id,at,expand)=>{
-  if(expanded){openCard(false);return}
-  if(!id){notice('Avvicina la mappa o tocca un punto rosso per leggere un racconto.');return}
-  if(expand){openCard(true);return}
+  const panelWasOpen=!!mode;
+  if(panelWasOpen)closePanel();
+  if(!id){
+   if(expanded)openCard(false);
+   else if(!panelWasOpen)notice('Avvicina la mappa o tocca un punto rosso per leggere un racconto.');
+   return;
+  }
+  notice('');
+  if(expand){openCard(!expanded);return}
   select(id,at,'map',true,false)
  },cancelFollow);
  select(3111,null,'map');$('cover').hidden=true;

@@ -118,6 +118,28 @@ def check_pwa(page, url):
     return meta["start"]
 
 
+def map_clicks(page, hit):
+    def locate(name):
+        return page.evaluate("""name=>{
+            const id=Object.keys(places).find(k=>places[k][0]===name);
+            return mapView.project(...where(id));
+        }""",name)
+    # Con l'elenco aperto e poi con la scheda estesa deve bastare un clic.
+    page.evaluate("select(3111,null)")
+    page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
+    hit("#search")
+    page.mouse.click(*locate(NAVONA))
+    expect(page.locator("#panel")).to_be_hidden()
+    expect(page.locator("#title")).to_have_text(NAVONA)
+    hit("#read")
+    page.mouse.click(*page.evaluate("mapView.project(...proj(41.89861,12.47687))"))
+    expect(page.locator("#title")).to_have_text("Piazza della Rotonda")
+    expect(page.locator("#sheet")).not_to_have_class(re.compile(r"\bopen\b"))
+    assert page.locator("#map").evaluate("el=>getComputedStyle(el).cursor")=="default"
+    page.evaluate("select(3111,null)")
+    print("  Selezione dalla ricerca e dalla scheda estesa con un clic OK")
+
+
 def check_ui(page, hit):
     hit("#read")
     expect(page.locator("#more")).to_contain_text(re.compile("curiosità", re.I))
@@ -207,6 +229,8 @@ def run(browser, url, name, profile):
     try:
         page = open_app(ctx, url, errors)
         start = check_pwa(page, url)
+        if name == "Desktop":
+            map_clicks(page,hit)
         check_ui(page, hit)
         page.close()
         if name == "iPhone 13":

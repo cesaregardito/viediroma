@@ -174,8 +174,12 @@ body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #zoom{position:absolute;bottom:calc(var(--sheetH) + 80px);right:calc(var(--safe-r) + 15px);border-radius:24px;flex-direction:column}
 #zoom button{width:46px;height:44px}
 #plus{border-bottom:1px solid var(--line)}
-#map{cursor:grab}
-#map:active{cursor:grabbing}
+#stage{isolation:isolate}
+#map{position:absolute;z-index:0;cursor:default}
+#map.moving{cursor:move}
+#bar,#plane,#zoom{z-index:1}
+#sheet{z-index:2}
+button svg,button b,button span,button i,button em{pointer-events:none}
 #lead,#more,.article{-webkit-user-select:text;user-select:text}
 #opts{flex-shrink:0}
 #opts button{min-height:42px}
@@ -237,7 +241,7 @@ body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  #sheet{width:var(--side);top:calc(192px + var(--safe-t));height:auto;max-height:none;border-radius:0;box-shadow:none;padding:0}
  #bar{height:calc(192px + var(--safe-t))}
  #sheet.open,.reading #sheet{top:0;height:100%;max-height:none;padding-top:var(--safe-t)}
- #sheet:not(.open) #grip{height:23px;pointer-events:none}
+ #sheet:not(.open) #grip{height:23px;cursor:default}
  #sheet:not(.open) #grip i{display:none}
  #sheet:not(.open) #lead{-webkit-line-clamp:6}
  #sheet:not(.open) #title{font-size:32px}
@@ -269,6 +273,5 @@ body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .tools .chip{padding-inline:5px;flex:auto}
 }
 @media(min-width:920px){
- #sheet:not(.open) #grip{pointer-events:auto;cursor:default}
  #sheet.open #grip i{display:block}
 }

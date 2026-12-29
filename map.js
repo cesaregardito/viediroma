@@ -6,7 +6,7 @@ const distance=(x,y,a,b)=>Math.hypot(x-a,y-b);
 const distText=d=>d>=1000?(d/1000).toFixed(1).replace('.',',')+' km':Math.max(1,Math.round(d))+' m';
 const mapView=(()=>{
  const cv=$('map'),c=cv.getContext('2d',{alpha:false}),grid=new Map(),big=[],local=new Map(),pointers=new Map();
- let tiles,places,stories,ways,onPick,manual,world,storyIds=[],current=0,pin,fix,hit=[],cx=-2477,cy=-53,z=.56,ox,oy,w,h,dpr,frame=0,lastTap=0,gesture,move=false,metrics=new Map();
+ let tiles,places,stories,ways,onPick,manual,world,storyIds=[],current=0,pin,fix,hit=[],cx=-2477,cy=-53,z=.56,ox,oy,w,h,dpr,frame=0,lastTap=null,gesture,move=false,metrics=new Map();
  const project=(x,y)=>[ox+(x-cx)*z,oy+(y-cy)*z];
  const unproject=(x,y)=>[cx+(x-ox)/z,cy+(y-oy)/z];
  const bounds=(p,s=1)=>{
@@ -71,15 +71,16 @@ const mapView=(()=>{
   if(width){c.strokeStyle=color;c.lineWidth=width/z;c.stroke()}else{c.fillStyle=color;c.fill('nonzero')}
  }
  const art=[
-  ['Castel Sant’Angelo',41.90305,12.46632,'castle'],['Piazza Navona',41.8989,12.4731,'obelisk'],
-  ['Pantheon',41.89861,12.47687,'temple'],['Colosseo',41.8902,12.4923,'coliseum'],
-  ['San Pietro',41.90218,12.4539,'dome'],['Piazza del Popolo',41.91088,12.47635,'obelisk'],
-  ['Fontana di Trevi',41.90091,12.48331,'temple'],['Arco di Costantino',41.88977,12.49061,'arch'],
-  ['San Giovanni',41.8859,12.5056,'temple'],['Piazza di Spagna',41.90594,12.4823,'obelisk'],
-  ['San Paolo',41.8588,12.4776,'temple'],['Santa Maria Maggiore',41.8976,12.49846,'dome'],
-  ['Piazza Venezia',41.89556,12.48292,'temple'],['Piazza del Quirinale',41.89945,12.4864,'obelisk'],
-  ['Piramide Cestia',41.87645,12.4812,'pyramid']
- ].map(([t,a,b,k])=>[t,...proj(a,b),k]);
+  // Ogni monumento apre la scheda della via o della piazza collegata.
+  ['Castel Sant’Angelo',41.90305,12.46632,'castle',591],['Piazza Navona',41.8989,12.4731,'obelisk',7683],
+  ['Pantheon',41.89861,12.47687,'temple',9528],['Colosseo',41.8902,12.4923,'coliseum',3009],
+  ['San Pietro',41.90218,12.4539,'dome',8672],['Piazza del Popolo',41.91088,12.47635,'obelisk',8893],
+  ['Fontana di Trevi',41.90091,12.48331,'temple',10736],['Arco di Costantino',41.88977,12.49061,'arch',3009],
+  ['San Giovanni',41.8859,12.5056,'temple',5254],['Piazza di Spagna',41.90594,12.4823,'obelisk',10132],
+  ['San Paolo',41.8588,12.4776,'temple',8190],['Santa Maria Maggiore',41.8976,12.49846,'dome',6899],
+  ['Piazza Venezia',41.89556,12.48292,'temple',11139],['Piazza del Quirinale',41.89945,12.4864,'obelisk',9169],
+  ['Piramide Cestia',41.87645,12.4812,'pyramid',8700]
+ ].map(([t,a,b,k,id])=>[t,...proj(a,b),k,id]);
  // Architectural symbols, original line drawings in a 48-unit frame.
  function monument(x,y,type){
    c.save();c.translate(x,y);let s=clamp(z*1.6,.68,1.15);c.scale(s,s);c.lineJoin='round';c.lineCap='round';
@@ -184,9 +185,12 @@ const mapView=(()=>{
   if(z>.23)for(let [n,a,d,k,dest] of art){
    const [x,y]=project(a,d);if(!reserve(x,y,46,43))continue;
    monument(x,y,k);printed.add(n);
-   if(reserve(x,y+30,n.length*5.7+5,16))type(n,x,y+30,'bold 10px DM','#795438');
-
-   if(dest)hit.push([x,y,dest,23]);
+   if(places[dest])hit.push({x,y,id:dest,r:24});
+   const width=n.length*5.7+5;
+   if(reserve(x,y+30,width,16)){
+    type(n,x,y+30,'bold 10px DM','#795438');
+    if(places[dest])hit.push({x,y:y+30,id:dest,width,angle:0});
+   }
   }
   if(z<=.44)for(let [name,a,d] of district){
    let [x,y]=project(a,d);if(reserve(x,y,name.length*8.6,22))type(name,x,y,'bold 12px DM','#746959')
@@ -207,14 +211,16 @@ const mapView=(()=>{
     if(angle>Math.PI/2)angle-=Math.PI;if(angle<-Math.PI/2)angle+=Math.PI;
     let [x,y]=project(sq?(a+A)/2:(ax+bx)/2,sq?(d+D)/2:(ay+by)/2);
     if(!reserve(x,y,Math.abs(Math.cos(angle))*sz+14,Math.abs(Math.sin(angle))*sz+15))continue;
-    type(n,x,y,font,sq?'#755740':important?'#6c6459':'#70685d',angle);done.add(g.id)
+    type(n,x,y,font,sq?'#755740':important?'#6c6459':'#70685d',angle);done.add(g.id);
+    // Il rettangolo segue l'inclinazione del nome, anche se la via curva.
+    hit.push({x,y,id:g.id,width:sz+8,angle,road:true})
    }
   }
   for(const id of storyIds){
    if(id===current)continue;const a=places[id];
    if(a[1]<l||a[1]>r||a[2]<t||a[2]>b)continue;
    let [x,y]=project(a[1],a[2]);if(!reserve(x,y,z<.2?44:52,z<.2?40:45))continue;
-   hit.push([x,y,id,17]);c.beginPath();c.arc(x,y,z<.2?3.5:5,0,Math.PI*2);c.fillStyle='#bf4b2d';c.fill();c.strokeStyle='#fff9ef';c.lineWidth=2;c.stroke();
+   hit.push({x,y,id,r:18});c.beginPath();c.arc(x,y,z<.2?3.5:5,0,Math.PI*2);c.fillStyle='#bf4b2d';c.fill();c.strokeStyle='#fff9ef';c.lineWidth=2;c.stroke();
   }
   if(fix){
    let [x,y]=project(...fix);c.beginPath();c.arc(x,y,Math.min(160,fix[2]*z),0,Math.PI*2);c.fillStyle='#168fc72a';c.fill();
@@ -249,42 +255,114 @@ const mapView=(()=>{
   const a=q[0],b=q[1]||a,x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
   gesture={x,y,z,at:unproject(x,y),size:distance(...a,...b)||1};
  }
+ function targetAt(x,y){
+  if(pin&&current){
+   const [px,py]=project(...pin);
+   if(distance(x,y,px,py-24)<27)return {id:current,at:pin,expand:true};
+  }
+  for(const item of hit){
+   const dx=x-item.x,dy=y-item.y;
+   if(item.r){
+    if(dx*dx+dy*dy<=item.r*item.r)return item;
+   }else{
+    const cs=Math.cos(item.angle),sn=Math.sin(item.angle);
+    if(Math.abs(dx*cs+dy*sn)<=item.width/2 && Math.abs(dy*cs-dx*sn)<=10)return item;
+   }
+  }
+  return null;
+ }
  function tap(x,y){
-  if(pin){let [a,b]=project(...pin);if(distance(x,y,a,b-24)<27){if(current)onPick(current,pin,true);return}}
-  for(let [a,b,id,r] of hit)if(distance(x,y,a,b)<r){manual();onPick(id,null,false);return}
-  const [a,b]=unproject(x,y);
-  if(Date.now()-lastTap<320){z=Math.min(3,z*1.8);cx=a;cy=b;manual();request();lastTap=0;return}
-  lastTap=Date.now();
+  if(!world)return;
+  const item=targetAt(x,y);
+  if(item){
+   lastTap=null;
+   if(!item.expand)manual();
+   // Mantieni in vista il tratto indicato, anche sulle strade molto lunghe.
+   let point=null;
+   if(item.road){
+    const [a,b]=unproject(x,y);
+    const g=nearby(a,b,clamp(50/z,30,300)).find(g=>g.id===item.id);
+    if(g)point=[g.px,g.py];
+   }
+   onPick(item.id,item.expand?pin:point,!!item.expand);
+   return;
+  }
+  const [a,b]=unproject(x,y),now=Date.now();
+  if(lastTap&&now-lastTap.time<320&&distance(x,y,lastTap.x,lastTap.y)<15){
+   z=Math.min(3,z*1.8);cx=a;cy=b;manual();request();lastTap=null;return
+  }
+  lastTap={x,y,time:now};
   const g=nearby(a,b,clamp(22/z,12,100))[0];
   if(g){manual();onPick(g.id,[g.px,g.py],false)}
-  else onPick(0)
+  else onPick(0);
+ }
+ function position(e){
+  const r=cv.getBoundingClientRect();
+  return [(e.clientX-r.left)*w/(r.width||w),(e.clientY-r.top)*h/(r.height||h)];
+ }
+ let lastEnd=null;
+ function clearGesture(){
+  pointers.clear();gesture=null;move=false;lastTap=null;lastEnd=null;
+  cv.classList.remove('moving');
+ }
+ function finish(e,cancelled){
+  if(!pointers.has(e.pointerId))return;
+  const [x,y]=position(e);
+  const isTap=!cancelled&&!move&&pointers.size===1&&gesture&&
+    distance(x,y,gesture.x,gesture.y)<(e.pointerType==='touch'?12:7);
+  pointers.delete(e.pointerId);
+  lastEnd={x,y,time:Date.now()};
+  if(!pointers.size){gesture=null;move=false;cv.classList.remove('moving')}
+  else{move=true;start()}
+  if(isTap)tap(x,y);
  }
  cv.onpointerdown=e=>{
-  cv.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);move=pointers.size>1;start()
+  if(!world||e.button>0)return;
+  if(e.isPrimary&&pointers.size)clearGesture();
+  lastEnd=null;
+  pointers.set(e.pointerId,position(e));
+  if(pointers.size>1){move=true;lastTap=null}
+  start();
+  try{cv.setPointerCapture?.(e.pointerId)}catch(_){/* Il rilascio è ascoltato anche sulla finestra. */}
  };
  cv.onpointermove=e=>{
   if(!pointers.has(e.pointerId))return;
-  pointers.set(e.pointerId,[e.clientX,e.clientY]);const q=Array.from(pointers.values()),a=q[0],b=q[1]||a;
-  let x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
-  if(!move&&distance(x,y,gesture.x,gesture.y)<5)return;
-  if(!move||pointers.size>1)manual();move=true;
+  if(e.pointerType==='mouse'&&e.buttons===0){finish(e,true);return}
+  pointers.set(e.pointerId,position(e));
+  const q=Array.from(pointers.values()),a=q[0],b=q[1]||a;
+  const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
+  if(!move&&distance(x,y,gesture.x,gesture.y)<(e.pointerType==='touch'?12:7))return;
+  if(!move||pointers.size>1)manual();
+  move=true;lastTap=null;cv.classList.add('moving');
   if(q.length>1)z=clamp(gesture.z*distance(...a,...b)/gesture.size,.03,3);
   cx=clamp(gesture.at[0]-(x-ox)/z,-22800,29550);cy=clamp(gesture.at[1]-(y-oy)/z,-26800,27200);request()
  };
- cv.onpointerup=e=>{if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!move)tap(e.clientX,e.clientY);start()};
- cv.onpointercancel=e=>{pointers.delete(e.pointerId);move=true;start()};
- cv.onwheel=e=>{e.preventDefault();manual();const a=unproject(e.clientX,e.clientY);z=clamp(z*Math.exp(-e.deltaY*.002),.03,3);cx=a[0]-(e.clientX-ox)/z;cy=a[1]-(e.clientY-oy)/z;request()};
+ cv.onpointerup=e=>finish(e,false);
+ cv.onpointercancel=cv.onlostpointercapture=e=>finish(e,true);
+ window.addEventListener('pointerup',e=>finish(e,true));
+ window.addEventListener('pointercancel',e=>finish(e,true));
+ window.addEventListener('blur',clearGesture);
+ document.addEventListener('visibilitychange',clearGesture);
+ cv.onclick=e=>{
+  if(!world||e.button>0||pointers.size)return;
+  const [x,y]=position(e);
+  // Un tap può generare anche un click. Attiva il bersaglio una volta sola.
+  const prev=lastEnd;lastEnd=null;
+  if(prev&&Date.now()-prev.time<850&&distance(x,y,prev.x,prev.y)<24)return;
+  tap(x,y);
+ };
+ cv.onwheel=e=>{
+  e.preventDefault();manual();lastTap=null;
+  const [x,y]=position(e),a=unproject(x,y);
+  z=clamp(z*Math.exp(-e.deltaY*.002),.03,3);
+  cx=a[0]-(x-ox)/z;cy=a[1]-(y-oy)/z;request()
+ };
  return {
   init(data,s,roads,t,keys,cb,gestureCb){
    places=data;stories=s;ways=roads;tiles=new Set(keys);onPick=cb;manual=gestureCb;
    for(let row of t)add(row,0);
    for(let i of Object.keys(ways))for(let row of ways[i])add(row,+i);
    storyIds=Object.keys(stories).map(Number);world=true;
-   for(const item of art){
-    const [n,a,d]=item;
-    const dest=storyIds.find(i=>places[i][0]===n)||storyIds.filter(i=>distance(a,d,places[i][1],places[i][2])<84).sort((i,j)=>distance(a,d,places[i][1],places[i][2])-distance(a,d,places[j][1],places[j][2]))[0];
-    item.push(dest);
-   }
    window.addEventListener('resize',resize);
    if(window.ResizeObserver)new ResizeObserver(resize).observe($('sheet'));
    document.fonts.ready.then(()=>{metrics.clear();resize()});resize()
